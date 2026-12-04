@@ -5,17 +5,20 @@ VP9/AV1 software decode stops eating the CPU, trims rendering work that the
 page does not need, and offers an opt-in scheduler tamer for pages that still
 spend too much time in timers.
 
-TubeForge runs in the page realm (`@grant none`, `@inject-into page`) because
-codec steering patches `MediaSource.isTypeSupported` and the tamer patches the
-page's own timer functions. It has no remote calls, no analytics, and no
-userscript-manager APIs.
+TubeForge runs in the page realm (`@inject-into page`) because codec steering
+patches `MediaSource.isTypeSupported` and the tamer patches the page's own timer
+functions. Its only userscript-manager APIs are the two menu-command grants used
+by the settings panel. It has no remote calls, no analytics, and no manager
+storage APIs.
 
 ## Install
 
 1. Install [Violentmonkey](https://violentmonkey.github.io/) in Firefox.
 2. Open `dist/tubeforge.user.js` (or the raw URL from the script header) and
    confirm the install.
-3. Open YouTube. The **TF** button in the lower-left corner opens settings.
+3. Open YouTube. The **TF** button in the lower-left corner opens settings. The
+   Violentmonkey toolbar menu also has **Toggle TubeForge panel**, which works
+   even if the launcher is hidden.
 
 The script targets Firefox **stable 161 and newer**. It is tested against a
 real Firefox 161 session by `npm test`.
@@ -33,7 +36,7 @@ H.264, codec steering disables itself for the session instead of leaving the
 player with no codec.
 
 Trade-off: YouTube usually caps H.264 at 1080p. If you need 1440p/4K, turn this
-off in the HUD.
+off in the settings panel.
 
 ### Rendering cuts (default on)
 
@@ -66,12 +69,17 @@ animations do not see time move backwards.
 - a maximum quality ceiling (`720p` … `2160p`, or `auto`)
 - pause all videos when the document becomes hidden
 
-### Settings HUD
+### Settings panel
 
 One small launcher and one panel in a closed shadow root. Controls are generated
 from the same schema that validates storage, so there is no second hand-written
 settings list. Settings live in YouTube-origin `localStorage` under
 `tubeforge:config:v1` and are validated against the schema on every read.
+
+The Violentmonkey toolbar menu exposes one command, **Toggle TubeForge panel**,
+which opens or closes the same panel. It is an alternative to the launcher and
+still works when **Show settings launcher** is turned off. The command is
+unregistered on uninstall.
 
 ## Debugging
 
@@ -84,7 +92,7 @@ TubeForge.config            // sanitized config snapshot
 TubeForge.set("codec.h264", false)
 TubeForge.get("codec.h264")
 TubeForge.reset()
-TubeForge.uninstall()       // restores MediaSource and timers, removes UI
+TubeForge.uninstall()       // restores MediaSource and timers, removes UI and menu command
 ```
 
 `window.TubeForge` is frozen and non-configurable. A second injection is
@@ -128,16 +136,17 @@ src/
     runtime.js          Scope, Fan, scheduler façade, logger
     store.js            sanitized localStorage config + change fan-out
     dom.js              StyleSheet and element helpers
+    style.css           settings-panel stylesheet
   features/
     codec.js            MediaSource.isTypeSupported policy
     render.js           CSS-only render-cost cuts
     tamer.js            opt-in timer/rAF deferral
     player.js           quality ceiling, hidden-tab pause
-    hud.js + hud.css    shadow-root settings panel
+    panel.js            shadow-root settings panel + menu command
 check/
   run.mjs               gate runner
   stages/               syntax, flaws, census, bundle, browser
-  lib/                  Firefox session, fixture, reporting, pools
+  lib/                  Firefox session, GM realm, fixture, reporting, pools
 ```
 
 ## Performance notes

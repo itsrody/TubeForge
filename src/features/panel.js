@@ -1,32 +1,40 @@
 /**
- * The settings HUD: one small launcher, one opaque panel, rendered inside a
+ * The settings panel: one small launcher, one opaque panel, rendered inside a
  * closed-off shadow root. There is no animation, no backdrop blur and no
  * continuous observer - opening the panel builds its controls once, and config
  * changes are applied by assignment.
  *
  * The panel is generated from SETTINGS. Adding a setting is one schema row; the
- * HUD never grows a second hand-written control list.
+ * panel never grows a second hand-written control list.
+ *
+ * This module is the only place that touches a userscript-manager API:
+ * `GM_registerMenuCommand`/`GM_unregisterMenuCommand` provide a Violentmonkey
+ * popup command that toggles the panel. The command is optional: the browser
+ * fixture, and any manager without the grant, simply skips it.
  */
-import { GROUPS, SETTINGS, VERSION, HUD_HOST_ID } from "../shared/contract.js";
-import { Scope } from "../shared/runtime.js";
+import { GROUPS, SETTINGS, VERSION, PANEL_HOST_ID } from "../shared/contract.js";
+import { Scope, logger } from "../shared/runtime.js";
 import { element } from "../shared/dom.js";
-import { logger } from "../shared/runtime.js";
-import HUD_CSS from "./hud.css";
+import PANEL_CSS from "../shared/style.css";
 
-export class Hud {
+const MENU_CAPTION = "Toggle TubeForge panel";
+
+export class Panel {
   #scope = new Scope();
   #store;
   #config = {};
   #host = null;
   #shadow = null;
-  #launcher = null;
   #panel = null;
+  #menuId = null;
+  #pendingOpen = false;
 
   constructor({ store }) {
     this.#store = store;
   }
 
   start() {
+    this.#registerMenu();
     if (document.body) {
       this.#mount();
       return;
@@ -46,13 +54,54 @@ export class Hud {
     if (this.#host) this.#sync();
   }
 
+  /** Menu entry point. Opens even when the launcher is hidden by config. */
+  toggle() {
+    if (!this.#host) {
+      this.#pendingOpen = !this.#pendingOpen;
+      if (this.#pendingOpen && document.body) this.#mount();
+      return;
+    }
+    if (this.#panel.hidden) {
+      this.#host.hidden = false;
+      this.#setOpen(true);
+      return;
+    }
+    this.#setOpen(false);
+    this.#host.hidden = !this.#config["panel.button"];
+  }
+
+  #registerMenu() {
+    if (typeof GM_registerMenuCommand !== "function") return;
+    try {
+      this.#menuId = GM_registerMenuCommand(
+        MENU_CAPTION,
+        () => this.toggle(),
+        { title: "Open or close the TubeForge settings panel" }
+      );
+    } catch (err) {
+      logger.warn("panel", "Could not register the userscript menu command", err);
+    }
+  }
+
+  #unregisterMenu() {
+    if (this.#menuId == null) return;
+    const id = this.#menuId;
+    this.#menuId = null;
+    if (typeof GM_unregisterMenuCommand !== "function") return;
+    try {
+      GM_unregisterMenuCommand(id);
+    } catch (err) {
+      logger.warn("panel", "Could not unregister the userscript menu command", err);
+    }
+  }
+
   #mount() {
     if (this.#host) return;
     const host = document.createElement("div");
-    host.id = HUD_HOST_ID;
+    host.id = PANEL_HOST_ID;
     const shadow = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
-    style.textContent = HUD_CSS;
+    style.textContent = PANEL_CSS;
     shadow.append(style);
 
     const launcher = element("button", {
@@ -105,7 +154,6 @@ export class Hud {
 
     this.#host = host;
     this.#shadow = shadow;
-    this.#launcher = launcher;
     this.#panel = panel;
 
     launcher.addEventListener("click", () => this.#toggle(), { signal: this.#scope.signal });
@@ -119,7 +167,7 @@ export class Hud {
       if (!path) return;
       const value = target instanceof HTMLSelectElement ? target.value : target.checked;
       if (!this.#store.set(path, value)) {
-        logger.warn("hud", `Rejected setting write for ${path}`);
+        logger.warn("panel", `Rejected setting write for ${path}`);
         this.#sync();
       }
     }, { signal: this.#scope.signal });
@@ -135,6 +183,11 @@ export class Hud {
     }, { signal: this.#scope.signal });
 
     this.#sync();
+    if (this.#pendingOpen) {
+      this.#pendingOpen = false;
+      this.#host.hidden = false;
+      this.#setOpen(true);
+    }
   }
 
   #control(row) {
@@ -168,12 +221,13 @@ export class Hud {
 
   #setOpen(open) {
     this.#panel.hidden = !open;
-    this.#launcher.setAttribute("aria-expanded", String(open));
+    const launcher = this.#shadow.querySelector(".tf-launcher");
+    launcher?.setAttribute("aria-expanded", String(open));
   }
 
   #sync() {
     if (!this.#host) return;
-    this.#host.hidden = !this.#config["hud.button"];
+    this.#host.hidden = !this.#config["panel.button"];
     if (this.#host.hidden) this.#setOpen(false);
 
     for (const input of this.#shadow.querySelectorAll("[data-path]")) {
@@ -185,9 +239,11 @@ export class Hud {
   }
 
   dispose() {
+    this.#unregisterMenu();
     this.#scope.dispose();
     this.#host?.remove();
     this.#host = null;
     this.#shadow = null;
+    this.#panel = null;
   }
 }

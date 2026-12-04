@@ -12,15 +12,16 @@ if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(PACKAGE_VERSION)) {
   );
 }
 
-// The banner is the install contract. `@grant none` + `@inject-into page` are
-// load-bearing, not cosmetic: MediaSource and the page timer functions can only
-// be patched when the script runs in the page realm. The four @match lines cover
-// apex and subdomains for both youtube.com and youtube-nocookie.com.
+// The banner is the install contract. `@inject-into page` is load-bearing, not
+// cosmetic: MediaSource and the page timer functions can only be patched when
+// the script runs in the page realm. The only grants are the two panel menu
+// commands; config storage stays in page-origin localStorage. The four @match
+// lines cover apex and subdomains for both youtube.com and youtube-nocookie.com.
 const banner = `// ==UserScript==
 // @name         TubeForge
 // @namespace    https://github.com/itsrody/TubeForge
 // @version      ${PACKAGE_VERSION}
-// @description  Firefox 161+ YouTube performance: H.264 steering, render-cost cuts, optional scheduler taming, and a local settings HUD
+// @description  Firefox 161+ YouTube performance: H.264 steering, render-cost cuts, optional scheduler taming, and a local settings panel
 // @author       itsrody
 // @match        *://youtube.com/*
 // @match        *://*.youtube.com/*
@@ -28,7 +29,8 @@ const banner = `// ==UserScript==
 // @match        *://*.youtube-nocookie.com/*
 // @run-at       document-start
 // @inject-into  page
-// @grant        none
+// @grant        GM_registerMenuCommand
+// @grant        GM_unregisterMenuCommand
 // @downloadURL  https://raw.githubusercontent.com/itsrody/TubeForge/main/dist/tubeforge.user.js
 // @supportURL   https://github.com/itsrody/TubeForge/issues
 // @homepageURL  https://github.com/itsrody/TubeForge
@@ -114,7 +116,8 @@ function verifyMinified(text) {
   for (const needle of [
     "@name         TubeForge",
     `@version      ${PACKAGE_VERSION}`,
-    "@grant        none",
+    "@grant        GM_registerMenuCommand",
+    "@grant        GM_unregisterMenuCommand",
     "@inject-into  page",
     "@match        *://*.youtube.com/*",
     "@downloadURL  https://raw.githubusercontent.com/itsrody/TubeForge/main/dist/tubeforge.user.js"
@@ -126,11 +129,16 @@ function verifyMinified(text) {
   for (const [re, label] of [
     [/\beval\s*\(/, "eval"],
     [/\bnew\s+Function\s*\(/, "new Function"],
-    [/\bwith\s*\(/, "with"],
-    [/\bGM_[A-Za-z]+/, "GM_ API"]
+    [/\bwith\s*\(/, "with"]
   ]) {
     if (re.test(body)) {
       throw new Error(`min build: forbidden construct '${label}' in body`);
+    }
+  }
+  const allowedGm = new Set(["GM_registerMenuCommand", "GM_unregisterMenuCommand"]);
+  for (const api of body.match(/\bGM_[A-Za-z]+/g) ?? []) {
+    if (!allowedGm.has(api)) {
+      throw new Error(`min build: ungranted userscript API '${api}' in body`);
     }
   }
 }
@@ -151,5 +159,5 @@ if (watch) {
     throw new Error("min build: non-deterministic output (disk vs rebuild mismatch)");
   }
   verifyMinified(inMemory);
-  console.log("[TubeForge] min build verified: header intact, page realm, no eval/with/new Function/GM_");
+  console.log("[TubeForge] min build verified: header intact, page realm, no eval/with/new Function/ungranted GM_");
 }

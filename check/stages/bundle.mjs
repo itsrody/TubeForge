@@ -3,10 +3,11 @@
  *
  * Builds through the real repo command and then treats dist/ as an interface:
  * the metadata banner is what userscript managers parse, so every load-bearing
- * line is asserted here (page realm, grant none, four match lines, version from
- * package.json). The body is checked for the three constructs that can never
- * appear in a signed userscript, and the CSS companion must correspond to the
- * single stylesheet the build was told to own.
+ * line is asserted here (page realm, the two menu-command grants, four match
+ * lines, version from package.json). The body is checked for the three
+ * constructs that can never appear in a signed userscript, GM_* is narrowed to
+ * the granted menu commands, and the CSS companion must correspond to the single
+ * stylesheet the build was told to own.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
@@ -57,7 +58,8 @@ export async function run() {
     `@version      ${version}`,
     "@run-at       document-start",
     "@inject-into  page",
-    "@grant        none",
+    "@grant        GM_registerMenuCommand",
+    "@grant        GM_unregisterMenuCommand",
     "@match        *://youtube.com/*",
     "@match        *://*.youtube.com/*",
     "@match        *://youtube-nocookie.com/*",
@@ -76,15 +78,19 @@ export async function run() {
   for (const [re, label] of [
     [/\beval\s*\(/, "eval()"],
     [/\bnew\s+Function\s*\(/, "new Function()"],
-    [/\bwith\s*\(/, "with()"],
-    [/\bGM_[A-Za-z]+/, "GM_ API"]
+    [/\bwith\s*\(/, "with()"]
   ]) {
     if (re.test(body)) failures.push(`forbidden construct in body: ${label}`);
   }
 
+  const allowedGm = new Set(["GM_registerMenuCommand", "GM_unregisterMenuCommand"]);
+  for (const api of body.match(/\bGM_[A-Za-z]+/g) ?? []) {
+    if (!allowedGm.has(api)) failures.push(`ungranted userscript API in body: ${api}`);
+  }
+
   if (css.includes("/*")) failures.push("companion CSS still carries comments");
-  if (!css.includes(".tf-panel")) failures.push("companion CSS lost the HUD panel rules");
-  if (!css.includes(".tf-launcher")) failures.push("companion CSS lost the HUD launcher");
+  if (!css.includes(".tf-panel")) failures.push("companion CSS lost the panel rules");
+  if (!css.includes(".tf-launcher")) failures.push("companion CSS lost the panel launcher");
 
   const kb = (text.length / 1024).toFixed(1);
   const cssKb = (css.length / 1024).toFixed(1);
@@ -100,8 +106,8 @@ export async function run() {
   return {
     rows: [
       { name: `build ${version} (${kb} KiB JS + ${cssKb} KiB CSS)`, status: "pass", ms: Date.now() - start },
-      { name: "banner: page realm, grant none, four YouTube matches", status: "pass", ms: null },
-      { name: "no eval / new Function / with / GM_ in body", status: "pass", ms: null },
+      { name: "banner: page realm, menu grants, four YouTube matches", status: "pass", ms: null },
+      { name: "no eval / new Function / with / ungranted GM_ in body", status: "pass", ms: null },
       { name: "stylesheets minified and paired with the artifact", status: "pass", ms: null }
     ],
     ok: true

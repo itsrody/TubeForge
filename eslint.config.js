@@ -27,6 +27,8 @@ const browserGlobals = {
   File: "readonly",
   FinalizationRegistry: "readonly",
   FormData: "readonly",
+  GM_registerMenuCommand: "readonly",
+  GM_unregisterMenuCommand: "readonly",
   Headers: "readonly",
   HTMLInputElement: "readonly",
   HTMLMediaElement: "readonly",

@@ -6,7 +6,7 @@
  *
  *   - lifecycle listeners are signal-scoped (no removeEventListener pairs)
  *   - raw timers belong to the tamer/runtime seam, not to feature code
- *   - no HTML sinks, no dynamic code, no userscript-manager API
+ *   - no HTML sinks, no dynamic code, and only the granted panel menu APIs
  *   - CSS `!important` lives in the two surfaces that deliberately paint
  *
  * The comment stripper below is a small scanner, not a regex: URLs and regex
@@ -23,6 +23,8 @@ const SRC = join(HERE, "src");
 const TIMER_FILES = new Set(["src/features/tamer.js", "src/shared/runtime.js"]);
 const IMPORTANT_FILES = new Set(["src/features/render.js"]);
 const IMPORTANT_SUFFIXES = [".css"];
+const GM_API_FILES = new Set(["src/features/panel.js"]);
+const GRANTED_GM = new Set(["GM_registerMenuCommand", "GM_unregisterMenuCommand"]);
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -151,10 +153,14 @@ export async function run() {
       ["document.write()", /\bdocument\s*\.\s*write\s*\(/],
       ["innerHTML", /\binnerHTML\b/],
       ["outerHTML", /\bouterHTML\b/],
-      ["GM_ API", /\bGM_[A-Za-z]+/],
       ["removeEventListener()", /\bremoveEventListener\s*\(/]
     ]) {
       if (re.test(s.code)) failures.push(`${s.rel}: forbidden ${label}`);
+    }
+
+    for (const api of s.code.match(/\bGM_[A-Za-z]+/g) ?? []) {
+      if (!GRANTED_GM.has(api)) failures.push(`${s.rel}: ungranted userscript API ${api}`);
+      else if (!GM_API_FILES.has(s.rel)) failures.push(`${s.rel}: ${api} outside the panel menu seam`);
     }
 
     for (const site of callSites(s.code, "setTimeout")) {
@@ -173,7 +179,7 @@ export async function run() {
   for (const s of sources) {
     if (s.text.includes("!important")) {
       if (!IMPORTANT_FILES.has(s.rel) && !IMPORTANT_SUFFIXES.some((suffix) => s.rel.endsWith(suffix))) {
-        failures.push(`${s.rel}: !important outside the render/HUD surfaces`);
+        failures.push(`${s.rel}: !important outside the render/panel surfaces`);
       }
     }
   }
@@ -193,8 +199,8 @@ export async function run() {
     rows: [
       { name: `${stripped.length} JS modules scanned after comment stripping`, status: "pass", note: `${rawTimers} raw timer sites`, ms: null },
       { name: `${listeners} addEventListener sites all signal-scoped`, status: "pass", note: `${signalScoped} signal options`, ms: null },
-      { name: "HTML sinks / dynamic code / GM_ API absent", status: "pass", ms: null },
-      { name: "CSS !important confined to render + HUD sheets", status: "pass", ms: null },
+      { name: "HTML sinks / dynamic code / ungranted GM_ absent", status: "pass", ms: null },
+      { name: "CSS !important confined to render + panel sheets", status: "pass", ms: null },
       { name: "census complete", status: "pass", ms: Date.now() - start }
     ],
     ok: true

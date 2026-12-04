@@ -2,9 +2,10 @@
  * Native Firefox session for the check tool.
  *
  * The gate runs the real minified bundle in a real Firefox page realm. No
- * userscript manager is involved because TubeForge is `@grant none`: the
- * bundle patches the page's own `MediaSource` and timer functions, which is
- * exactly what a manager does with `@inject-into page`.
+ * userscript manager is involved: the bundle patches the page's own
+ * `MediaSource` and timer functions, exactly as it does under
+ * `@inject-into page`. The single manager seam (the panel menu command) is
+ * provided by a page-realm shim in the browser gate.
  *
  * The window is real (not headless): on macOS the Background Task Management
  * daemon reaps windowless Firefox processes after roughly thirty seconds, and
@@ -17,6 +18,7 @@ import { join, basename, dirname } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { FIXTURE_HTML, FIXTURE_PATH } from "./fixture.mjs";
+import { installGMRealm } from "./gm-realm.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
@@ -223,6 +225,17 @@ export class BrowserSession {
     return this.eval(function main(code) {
       return window.__tfProbe(code);
     }, source);
+  }
+
+  /**
+   * Install the manager realm before the bundle. The installer is serialized
+   * into the page realm on purpose: the bundle is injected as a page script,
+   * so a GM global assigned through WebDriver's Xray context would be invisible
+   * to it. `grants` comes from the shipped banner, never from a hand list.
+   */
+  injectGMRealm({ version, grants = null, header = null } = {}) {
+    const call = `(${installGMRealm.toString()})(${JSON.stringify({ version, grants, header })})`;
+    return this.probe(call);
   }
 
   injectBundle(source) {

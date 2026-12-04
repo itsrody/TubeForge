@@ -4,8 +4,9 @@
  * One browser session, one fixture document per probe group. The bundle is the
  * real dist artifact from the bundle gate; the page is a local YouTube-shaped
  * shell, not a live-site snapshot. Every row is a user-visible contract:
- * codec steering, render-cost CSS, schema-backed settings, HUD interaction,
- * player preference application, opt-in scheduler taming, and exact teardown.
+ * codec steering, render-cost CSS, schema-backed settings, panel and menu-
+ * command interaction, player preference application, opt-in scheduler taming,
+ * and exact teardown.
  *
  * Assertions run through `session.probe()`, an eval installed in the page
  * realm. WebDriver's own script context sees Xray wrappers around MediaSource
@@ -16,6 +17,7 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BrowserSession, sleep } from "../lib/driver.mjs";
+import { parseUserScriptHeader } from "../lib/gm-realm.mjs";
 import { fixtureUrl } from "../lib/fixture.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -53,9 +55,16 @@ const SAVE_NATIVES = `(() => {
   return true;
 })()`;
 
+/**
+ * The fixture is a plain page, so there is no Violentmonkey wrapper to provide
+ * the granted menu APIs. `installGMRealm` from `lib/gm-realm.mjs` builds the
+ * page-realm surface from the bundle's own @grant lines; the browser cases
+ * invoke the recorded command exactly as the popup would.
+ */
 export async function run() {
   const start = Date.now();
   const bundle = readFileSync(BUNDLE, "utf8");
+  const header = parseUserScriptHeader(bundle);
   const session = await BrowserSession.launch();
   const rows = [];
 
@@ -64,8 +73,37 @@ export async function run() {
     await session.navigate(fixtureUrl(session.baseUrl));
     await session.installProbe();
     await session.probe(SAVE_NATIVES);
+    await session.injectGMRealm({ version: PACKAGE_VERSION, grants: header.grants, header });
     await session.injectBundle(bundle);
     await session.waitForProbe("Boolean(window.TubeForge)");
+
+    rows.push(await check("GM realm installs exactly the granted surface", async () => {
+      const state = await session.probe(`(() => ({
+        surface: window.__gmTest.surface(),
+        grants: window.__gmTest.grants(),
+        skipped: window.__gmTest.skipped(),
+        storage: typeof window.GM_getValue
+      }))()`);
+      const expected = [...header.grants, "GM_info"].sort();
+      const missing = expected.filter((api) => !state.surface.includes(api));
+      const extra = state.surface.filter((api) => !expected.includes(api));
+      if (missing.length || extra.length) {
+        return { ok: false, note: `surface missing [${missing}] extra [${extra}]` };
+      }
+      if (state.skipped.length) return { ok: false, note: `unsupported grants: ${state.skipped.join(", ")}` };
+      if (state.storage !== "undefined") return { ok: false, note: "ungranted GM_getValue was exposed" };
+      return { note: `${state.surface.length} names from ${state.grants.length} grants; ungranted APIs inert` };
+    }));
+
+    rows.push(await check("boot leaves no page errors behind", async () => {
+      const state = await session.probe(`(() => ({
+        errors: [...(window.__tfErrors ?? [])],
+        consoleErrors: [...(window.__tfConsole ?? [])]
+      }))()`);
+      const errors = [...state.errors, ...state.consoleErrors];
+      if (errors.length) return { ok: false, note: errors.join(" | ") };
+      return { note: "no uncaught errors or console.error during boot" };
+    }));
 
     rows.push(await check("boot exposes a frozen TubeForge handle", async () => {
       const state = await session.probe(`(() => {
@@ -80,13 +118,13 @@ export async function run() {
           h264Native: window.__tfNatives.its.call(MediaSource, 'video/mp4; codecs="avc1.42E01E"'),
           configRows: Object.keys(api.config).length,
           style: Boolean(document.getElementById("tubeforge-render")),
-          hud: Boolean(document.getElementById("tubeforge-hud"))
+          panel: Boolean(document.getElementById("tubeforge-panel"))
         };
       })()`);
       if (state.version !== PACKAGE_VERSION) return { ok: false, note: `version ${state.version} != package ${PACKAGE_VERSION}` };
       if (state.vp8 || state.vp9 || state.av1) return { ok: false, note: `codec predicate still admits ${state.vp9 ? "vp9 " : ""}${state.av1 ? "av1" : ""}`.trim() };
       if (state.h264 !== state.h264Native) return { ok: false, note: "H.264 admission diverged from the native predicate" };
-      if (!state.style || !state.hud) return { ok: false, note: "render sheet or HUD did not mount" };
+      if (!state.style || !state.panel) return { ok: false, note: "render sheet or settings panel did not mount" };
       return { note: `${state.configRows} settings, H.264 native=${state.h264Native}` };
     }));
 
@@ -143,9 +181,9 @@ export async function run() {
       return { note: "write, persist, reapply, reject" };
     }));
 
-    rows.push(await check("HUD opens, mirrors config, closes, and obeys its switch", async () => {
+    rows.push(await check("panel opens, mirrors config, closes, and obeys its switch", async () => {
       const state = await session.probe(`(() => {
-        const host = document.getElementById("tubeforge-hud");
+        const host = document.getElementById("tubeforge-panel");
         const shadow = host.shadowRoot;
         const launcher = shadow.querySelector(".tf-launcher");
         const panel = shadow.querySelector(".tf-panel");
@@ -159,9 +197,9 @@ export async function run() {
         shadow.querySelector(".tf-close").click();
         const closed = panel.hidden;
         window.TubeForge.set("codec.h264", true);
-        window.TubeForge.set("hud.button", false);
+        window.TubeForge.set("panel.button", false);
         const hostHidden = host.hidden;
-        window.TubeForge.set("hud.button", true);
+        window.TubeForge.set("panel.button", true);
         return {
           initiallyHidden,
           opened,
@@ -174,6 +212,38 @@ export async function run() {
       })()`);
       const bad = Object.entries(state).filter(([, ok]) => !ok).map(([key]) => key);
       return bad.length ? { ok: false, note: `failed: ${bad.join(", ")}` } : { note: "launcher, panel, checkbox, close, visibility" };
+    }));
+
+    rows.push(await check("userscript menu command toggles the panel", async () => {
+      const state = await session.probe(`(() => {
+        const menu = window.__gmTest?.menus?.()[0];
+        const host = document.getElementById("tubeforge-panel");
+        if (!menu || typeof menu.fn !== "function" || !host) return { registered: false };
+        const panel = host.shadowRoot.querySelector(".tf-panel");
+        const api = window.TubeForge;
+        api.set("panel.button", false);
+        menu.fn();
+        const openedWhileHidden = !panel.hidden && !host.hidden;
+        menu.fn();
+        const closedWhileHidden = panel.hidden && host.hidden;
+        api.set("panel.button", true);
+        menu.fn();
+        const reopened = !panel.hidden && !host.hidden;
+        menu.fn();
+        const closed = panel.hidden && !host.hidden;
+        return {
+          registered: true,
+          caption: menu.title,
+          openedWhileHidden,
+          closedWhileHidden,
+          reopened,
+          closed
+        };
+      })()`);
+      if (!state.registered) return { ok: false, note: "GM_registerMenuCommand was not called" };
+      const bad = ["openedWhileHidden", "closedWhileHidden", "reopened", "closed"].filter((key) => !state[key]);
+      if (bad.length) return { ok: false, note: `failed: ${bad.join(", ")}` };
+      return { note: `${state.caption} toggles open/close, even with the launcher hidden` };
     }));
 
     rows.push(await check("quality ceiling reaches the player stub", async () => {
@@ -251,7 +321,9 @@ export async function run() {
         window.TubeForge.uninstall();
         return {
           style: !document.getElementById("tubeforge-render"),
-          hud: !document.getElementById("tubeforge-hud"),
+          panel: !document.getElementById("tubeforge-panel"),
+          menu: window.__gmTest?.aliveMenuIds().length === 0,
+          unregistered: (window.__gmTest?.usage().GM_unregisterMenuCommand ?? 0) > 0,
           its: MediaSource.isTypeSupported === natives.its,
           setTimeout: window.setTimeout === natives.setTimeout,
           raf: window.requestAnimationFrame === natives.raf,
@@ -261,7 +333,23 @@ export async function run() {
       const bad = Object.entries(state).filter(([key, ok]) => key !== "handle" && !ok).map(([key]) => key);
       if (bad.length) return { ok: false, note: `left behind: ${bad.join(", ")}` };
       if (!state.handle) return { ok: false, note: "frozen handle disappeared (should remain read-only)" };
-      return { note: "predicates, timers, stylesheet and HUD restored" };
+      return { note: "predicates, timers, stylesheet, panel and menu command restored" };
+    }));
+
+    await session.navigate(fixtureUrl(session.baseUrl));
+    await session.installProbe();
+    await session.injectBundle(bundle);
+    await session.waitForProbe("Boolean(window.TubeForge)");
+    rows.push(await check("missing menu APIs leave the script running", async () => {
+      const state = await session.probe(`(() => ({
+        handle: typeof window.TubeForge,
+        panel: Boolean(document.getElementById("tubeforge-panel")),
+        menu: typeof window.GM_registerMenuCommand
+      }))()`);
+      if (state.handle !== "object") return { ok: false, note: `handle is ${state.handle}, boot aborted without the menu API` };
+      if (!state.panel) return { ok: false, note: "panel did not mount without the menu API" };
+      if (state.menu !== "undefined") return { ok: false, note: "menu API unexpectedly defined; this case proves nothing" };
+      return { note: "boots and mounts with GM_registerMenuCommand undefined" };
     }));
 
     await session.navigate(fixtureUrl(session.baseUrl, { enabled: false }));
@@ -271,9 +359,10 @@ export async function run() {
     rows.push(await check("non-admitted page never boots", async () => {
       const state = await session.probe(`(() => ({
         handle: typeof window.TubeForge,
-        style: Boolean(document.getElementById("tubeforge-render"))
+        style: Boolean(document.getElementById("tubeforge-render")),
+        panel: Boolean(document.getElementById("tubeforge-panel"))
       }))()`);
-      if (state.handle !== "undefined" || state.style) return { ok: false, note: "script booted on a loopback page without the fixture seam" };
+      if (state.handle !== "undefined" || state.style || state.panel) return { ok: false, note: "script booted on a loopback page without the fixture seam" };
       return { note: "handle absent without tf-fixture=1" };
     }));
   } finally {

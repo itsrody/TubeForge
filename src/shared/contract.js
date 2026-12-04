@@ -2,9 +2,9 @@
  * The one contract for everything machine-facing.
  *
  * Hosts, storage key, debug vocabulary and the settings schema live here so a
- * feature never invents its own copy. The HUD derives its controls from
- * SETTINGS, the store derives admission and defaults from SETTINGS, and the
- * build's banner is the only place the manager-facing name is written twice
+ * feature never invents its own copy. The settings panel derives its controls
+ * from SETTINGS, the store derives admission and defaults from SETTINGS, and
+ * the build's banner is the only place the manager-facing name is written twice
  * (the check gate pins both copies together).
  */
 
@@ -16,7 +16,7 @@ export const VERSION =
 export const SCRIPT_NAME = "TubeForge";
 export const CONFIG_KEY = "tubeforge:config:v1";
 export const RENDER_STYLE_ID = "tubeforge-render";
-export const HUD_HOST_ID = "tubeforge-hud";
+export const PANEL_HOST_ID = "tubeforge-panel";
 export const DEBUG_HASH = "#tf-debug";
 
 /**
@@ -56,7 +56,8 @@ export function isTargetPage(locationLike = location) {
 /**
  * Settings schema. `path` is the persisted key (flat on purpose: one storage
  * document, no nested merge semantics to re-learn at every write). `group`
- * and `label` are the HUD's source table; adding a setting is one row here.
+ * and `label` are the settings panel's source table; adding a setting is one
+ * row here.
  *
  * Defaults are deliberately conservative for a performance script:
  *   - codec steering ON: Firefox's software VP9/AV1 decode is the dominant
@@ -157,12 +158,12 @@ export const SETTINGS = [
     hint: "Pause playing videos when the document becomes hidden. Firefox may already do this; opt in per device."
   },
   {
-    path: "hud.button",
+    path: "panel.button",
     type: "boolean",
     default: true,
     group: "Interface",
-    label: "Show settings button",
-    hint: "Small TF button in the lower-left corner. Settings remain reachable through window.TubeForge."
+    label: "Show settings launcher",
+    hint: "Small TF button in the lower-left corner. The Violentmonkey menu command can still toggle the panel while this is off."
   }
 ];
 

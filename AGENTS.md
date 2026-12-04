@@ -23,20 +23,31 @@ src/shared/contract.js    build version, hosts, storage key, settings schema
 src/shared/runtime.js     Scope, Fan, postTask/delay, logger
 src/shared/store.js       sanitized localStorage document + cross-tab adoption
 src/shared/dom.js         StyleSheet + element helper
+src/shared/style.css      settings-panel stylesheet
 src/features/codec.js     MediaSource.isTypeSupported policy
 src/features/render.js    CSS-only render-cost cuts
 src/features/tamer.js     opt-in setTimeout/setInterval/rAF deferral
 src/features/player.js    quality ceiling + hidden-tab pause
-src/features/hud.js       shadow-root settings panel
-src/features/hud.css      HUD-only stylesheet
+src/features/panel.js     shadow-root settings panel + menu command
 ```
 
 ### Page realm is load-bearing
 
-The banner uses `@grant none` and `@inject-into page`. Codec steering must patch
-the page's `MediaSource`; the tamer must wrap the page's timer functions. Do not
-introduce `GM_*` APIs, sandbox storage, or a manager-specific shim without
-revisiting every feature and both gates.
+The banner uses `@inject-into page` and grants only the two panel menu commands.
+Codec steering must patch the page's `MediaSource`; the tamer must wrap the page's
+timer functions. Do not introduce storage, network, or other `GM_*` APIs,
+sandbox storage, or a manager-specific shim without revisiting every feature and
+both gates. The census allows `GM_registerMenuCommand` and
+`GM_unregisterMenuCommand` in `features/panel.js` and nowhere else.
+
+### Menu command
+
+`features/panel.js` registers one Violentmonkey menu command
+(**Toggle TubeForge panel**) and unregisters it in `dispose()`. The command is
+optional at runtime: the browser fixture and any manager without the grant see
+`typeof GM_registerMenuCommand !== "function"` and stay inert. The browser gate
+installs a shim so the registration, open/close behavior, and teardown are still
+tested.
 
 ### Feature contract
 
@@ -68,13 +79,14 @@ bug; the browser gate catches it as an inert feature.
 
 Only `shared/store.js` touches `localStorage`. The schema in
 `shared/contract.js` is the only source of defaults and admitted values. A new
-setting is one row there; the HUD derives its control from the same row.
+setting is one row there; the settings panel derives its control from the same
+row. `store.js` owns the one-time `hud.button` → `panel.button` migration.
 
 ### CSS
 
-Render-cost CSS is one generated string in `features/render.js`; HUD CSS is the
-one imported stylesheet. `!important` is confined to those two surfaces. Exclude
-`.html5-video-player` and its subtree from UI-only rules.
+Render-cost CSS is one generated string in `features/render.js`; panel CSS is the
+one imported stylesheet at `shared/style.css`. `!important` is confined to those
+two surfaces. Exclude `.html5-video-player` and its subtree from UI-only rules.
 
 ## Check tool
 
@@ -83,18 +95,32 @@ one imported stylesheet. `!important` is confined to those two surfaces. Exclude
 1. **syntax** — `node --check` on every `src/**/*.js`.
 2. **flaws** — ESLint plus one isolated Node child per module import.
 3. **census** — comment-stripped executable policy:
-   - no `eval`, `new Function`, `document.write`, `innerHTML`, `GM_*`
+   - no `eval`, `new Function`, `document.write`, `innerHTML`
+   - `GM_*` only the two panel menu commands, only in `features/panel.js`
    - no `removeEventListener`
    - raw timers only in the runtime/tamer seam
    - every `addEventListener` call carries a `signal`
-   - `!important` only in render/HUD CSS
+   - `!important` only in render/panel CSS
 4. **bundle** — real esbuild build; banner/version/grants/matches; no forbidden
    constructs; CSS companion paired and minified.
 5. **browser** — real Firefox 161, real `dist/tubeforge.user.js`, local fixture:
-   codec steering, FPS cap, render sheet, settings persistence/rejection, HUD,
-   quality ceiling, tamer install/cancel/restore, uninstall, non-target page.
+   codec steering, FPS cap, render sheet, settings persistence/rejection, panel,
+   menu command, quality ceiling, tamer install/cancel/restore, uninstall,
+   non-target page.
 
 `browser` implies `bundle`. Gate-specific commands are in `package.json`.
+
+### Manager realm
+
+`check/lib/gm-realm.mjs` parses the shipped banner and installs only its
+`@grant` surface in the page realm before the bundle. `GM_info` plus the two
+menu commands is the entire allowed surface; an ungranted API stays
+`undefined`, as it does in Violentmonkey when the grant is absent. Menu
+commands follow VM 2.50 semantics (caption is the default id, re-registering
+an id updates in place, unregister accepts an id or caption). The realm also
+records `__gmTest` usage and `__tfErrors`/`__tfConsole` forensics, so a failed
+registration or a caught boot error is a gate failure rather than only a
+missing panel.
 
 ### Browser gate realm rule
 
@@ -102,8 +128,9 @@ The browser gate asserts through `session.probe()`, which installs an indirect
 eval **in the page realm**. WebDriver's own script context uses Xray wrappers
 around `MediaSource` and timer functions; testing through it would observe
 native objects and falsely pass an inert patch. Keep page-realm probing for
-anything the script patches. The fixture has no CSP; do not reuse this seam
-against real YouTube.
+anything the script patches. The GM realm is installed through the same seam
+for the same reason. The fixture has no CSP; do not reuse this seam against
+real YouTube.
 
 ### Adding a browser case
 
@@ -118,8 +145,8 @@ use a fresh document; the session is shared across cases.
 - Output is a deterministic minified IIFE at `dist/tubeforge.user.js`, targeting
   `firefox161`.
 - The build rejects a displaced banner, missing grant/match lines, and
-  `eval`/`new Function`/`with`/`GM_*` in the body.
-- `dist/tubeforge.css` is the minified HUD sheet, written as a companion and
+  `eval`/`new Function`/`with`/ungranted `GM_*` in the body.
+- `dist/tubeforge.css` is the minified panel sheet, written as a companion and
   checked by the bundle gate. The build assumes exactly one imported CSS file.
 
 ## Release checklist

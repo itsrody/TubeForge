@@ -1,8 +1,8 @@
 {
   "name": "tubeforge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Firefox 161+ / Violentmonkey YouTube performance userscript: H.264 steering, render-cost cuts, optional scheduler taming, and a tiny local settings HUD",
+  "description": "Firefox 161+ / Violentmonkey YouTube performance userscript: H.264 steering, render-cost cuts, optional scheduler taming, and a tiny local settings panel",
   "license": "MIT",
   "type": "module",
   "repository": {

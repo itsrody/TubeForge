@@ -4,9 +4,10 @@
  * tamer patches must precede YouTube's own scripts at document-start), and
  * exposes the local debug/control handle.
  *
- * No userscript-manager APIs are used. TubeForge runs in the page realm under
- * `@grant none` so `MediaSource` and the page's timer functions are the real
- * page objects, not a sandbox wrapper.
+ * The only userscript-manager APIs are the panel menu grants, consumed by
+ * `features/panel.js`. TubeForge otherwise runs in the page realm under
+ * `@inject-into page` so `MediaSource` and the page's timer functions are the
+ * real page objects, not a sandbox wrapper.
  */
 import { Kernel } from "./kernel/kernel.js";
 import { DEBUG_HASH, VERSION, isTargetPage } from "./shared/contract.js";

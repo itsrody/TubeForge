@@ -150,7 +150,7 @@ const CHANNEL_COLORS = {
   render: "#66C7FF",
   tamer: "#D9A6FF",
   player: "#FFD166",
-  hud: "#4ECDC4"
+  panel: "#4ECDC4"
 };
 
 let logsEnabled = false;

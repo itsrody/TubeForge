@@ -1,15 +1,20 @@
 /**
  * Settings storage - the one owner of page-origin persistence.
  *
- * TubeForge runs in the page realm (`@grant none`, `@inject-into page`) because
- * codec steering patches `MediaSource` and scheduler taming patches the page's
- * own timer functions. With no userscript-manager storage grant, the config
- * document lives in YouTube-origin localStorage. Only this module touches it;
- * everything else reads through the store, so schema validation and cross-tab
- * adoption cannot be bypassed by a feature.
+ * TubeForge runs in the page realm (`@inject-into page`) because codec steering
+ * patches `MediaSource` and scheduler taming patches the page's own timer
+ * functions. The only granted manager APIs are the two panel menu commands, so
+ * the config document still lives in YouTube-origin localStorage. Only this
+ * module touches it; everything else reads through the store, so schema
+ * validation and cross-tab adoption cannot be bypassed by a feature.
  */
 import { CONFIG_KEY, SETTINGS, defaultConfig, isAdmittedValue } from "./contract.js";
 import { Fan, Scope, logger } from "./runtime.js";
+
+/** One-time key renames from the pre-panel build. */
+const LEGACY_PATHS = {
+  "hud.button": "panel.button"
+};
 
 function storage() {
   try {
@@ -39,7 +44,16 @@ function readDocument() {
 function sanitize(raw) {
   const out = defaultConfig();
   for (const row of SETTINGS) {
-    if (isAdmittedValue(row, raw[row.path])) out[row.path] = raw[row.path];
+    let value = raw[row.path];
+    if (!isAdmittedValue(row, value)) {
+      for (const [oldPath, newPath] of Object.entries(LEGACY_PATHS)) {
+        if (newPath === row.path && isAdmittedValue(row, raw[oldPath])) {
+          value = raw[oldPath];
+          break;
+        }
+      }
+    }
+    if (isAdmittedValue(row, value)) out[row.path] = value;
   }
   return out;
 }

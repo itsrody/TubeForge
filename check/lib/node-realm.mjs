@@ -2,7 +2,7 @@
  * Child-realm prelude for the flaws gate's isolated import smoke.
  *
  * Product modules never touch the DOM at import time; the two realm facts they
- * do need are the build-time version constant and a loader for the HUD's CSS
+ * do need are the build-time version constant and a loader for the panel's CSS
  * text import. Seeding exactly those keeps the smoke honest: any other import
  * failure is a repo-side flaw.
  */
