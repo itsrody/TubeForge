@@ -85,8 +85,11 @@ row. `store.js` owns the one-time `hud.button` → `panel.button` migration.
 ### CSS
 
 Render-cost CSS is one generated string in `features/render.js`; panel CSS is the
-one imported stylesheet at `shared/style.css`. `!important` is confined to those
-two surfaces. Exclude `.html5-video-player` and its subtree from UI-only rules.
+one imported stylesheet at `shared/style.css`. The panel sheet uses the PlayerForge
+ink vocabulary under `--tf-` tokens: an opaque centered sheet, sticky segmented
+tabs with a sliding capsule, toggle cards and staged option rows. `!important` is
+confined to those two surfaces. Exclude `.html5-video-player` and its subtree from
+UI-only rules.
 
 ## Check tool
 

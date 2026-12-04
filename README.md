@@ -16,7 +16,7 @@ storage APIs.
 1. Install [Violentmonkey](https://violentmonkey.github.io/) in Firefox.
 2. Open `dist/tubeforge.user.js` (or the raw URL from the script header) and
    confirm the install.
-3. Open YouTube. The **TF** button in the lower-left corner opens settings. The
+3. Open YouTube. The gear button in the lower-left corner opens settings. The
    Violentmonkey toolbar menu also has **Toggle TubeForge panel**, which works
    even if the launcher is hidden.
 
@@ -71,10 +71,16 @@ animations do not see time move backwards.
 
 ### Settings panel
 
-One small launcher and one panel in a closed shadow root. Controls are generated
-from the same schema that validates storage, so there is no second hand-written
-settings list. Settings live in YouTube-origin `localStorage` under
-`tubeforge:config:v1` and are validated against the schema on every read.
+A centered ink sheet in a closed shadow root, styled after PlayerForge's panel:
+an opaque charcoal surface with a hairline edge, a sticky segmented tab strip
+with a sliding capsule, toggle cards, staged option sliders, a pointer shield
+behind the sheet, Escape/outside-click dismissal and focus return. Every paint
+value comes from a `--tf-` token on the panel host, so the theme is one edit.
+
+One tab per schema group; controls are generated from the same schema that
+validates storage, so there is no second hand-written settings list. Settings
+live in YouTube-origin `localStorage` under `tubeforge:config:v1` and are
+validated against the schema on every read.
 
 The Violentmonkey toolbar menu exposes one command, **Toggle TubeForge panel**,
 which opens or closes the same panel. It is an alternative to the launcher and

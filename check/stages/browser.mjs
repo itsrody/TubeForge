@@ -191,27 +191,29 @@ export async function run() {
         const initiallyHidden = panel.hidden;
         launcher.click();
         const opened = !panel.hidden;
+        const expanded = launcher.getAttribute("aria-expanded") === "true";
         const checked = checkbox.checked;
         window.TubeForge.set("codec.h264", false);
         const unchecked = checkbox.checked === false;
-        shadow.querySelector(".tf-close").click();
+        shadow.querySelector(".tf-panel-close").click();
         const closed = panel.hidden;
         window.TubeForge.set("codec.h264", true);
         window.TubeForge.set("panel.button", false);
-        const hostHidden = host.hidden;
+        const launcherHidden = launcher.hidden;
         window.TubeForge.set("panel.button", true);
         return {
           initiallyHidden,
           opened,
+          expanded,
           checked,
           unchecked,
           closed,
-          hostHidden,
-          hostShown: !host.hidden
+          launcherHidden,
+          launcherShown: !launcher.hidden
         };
       })()`);
       const bad = Object.entries(state).filter(([, ok]) => !ok).map(([key]) => key);
-      return bad.length ? { ok: false, note: `failed: ${bad.join(", ")}` } : { note: "launcher, panel, checkbox, close, visibility" };
+      return bad.length ? { ok: false, note: `failed: ${bad.join(", ")}` } : { note: "launcher, panel, toggle, close, visibility" };
     }));
 
     rows.push(await check("userscript menu command toggles the panel", async () => {
@@ -219,18 +221,20 @@ export async function run() {
         const menu = window.__gmTest?.menus?.()[0];
         const host = document.getElementById("tubeforge-panel");
         if (!menu || typeof menu.fn !== "function" || !host) return { registered: false };
-        const panel = host.shadowRoot.querySelector(".tf-panel");
+        const shadow = host.shadowRoot;
+        const panel = shadow.querySelector(".tf-panel");
+        const launcher = shadow.querySelector(".tf-launcher");
         const api = window.TubeForge;
         api.set("panel.button", false);
         menu.fn();
-        const openedWhileHidden = !panel.hidden && !host.hidden;
+        const openedWhileHidden = !panel.hidden && launcher.hidden;
         menu.fn();
-        const closedWhileHidden = panel.hidden && host.hidden;
+        const closedWhileHidden = panel.hidden && launcher.hidden;
         api.set("panel.button", true);
         menu.fn();
-        const reopened = !panel.hidden && !host.hidden;
+        const reopened = !panel.hidden && !launcher.hidden;
         menu.fn();
-        const closed = panel.hidden && !host.hidden;
+        const closed = panel.hidden && !launcher.hidden;
         return {
           registered: true,
           caption: menu.title,
@@ -244,6 +248,49 @@ export async function run() {
       const bad = ["openedWhileHidden", "closedWhileHidden", "reopened", "closed"].filter((key) => !state[key]);
       if (bad.length) return { ok: false, note: `failed: ${bad.join(", ")}` };
       return { note: `${state.caption} toggles open/close, even with the launcher hidden` };
+    }));
+
+    rows.push(await check("panel uses a centered ink sheet with tokenized tabs", async () => {
+      const state = await session.probe(`(() => {
+        const host = document.getElementById("tubeforge-panel");
+        const shadow = host.shadowRoot;
+        const panel = shadow.querySelector(".tf-panel");
+        const menu = window.__gmTest?.menus?.()[0];
+        if (!panel.hidden) menu.fn();
+        menu.fn();
+        const tabs = [...shadow.querySelectorAll(".tf-panel-tab")];
+        const sections = [...shadow.querySelectorAll(".tf-panel-section")];
+        const style = getComputedStyle(panel);
+        const token = getComputedStyle(host).getPropertyValue("--tf-sheet").trim();
+        const firstActive = tabs[0]?.classList.contains("tf-panel-tab-active") ?? false;
+        tabs[1]?.click();
+        const capsule = shadow.querySelector(".tf-tab-capsule");
+        const slider = shadow.querySelector('[data-path="player.maxQuality"]');
+        return {
+          tabCount: tabs.length === 5,
+          sectionCount: sections.length === 5,
+          firstActive,
+          switched: tabs[1]?.getAttribute("aria-selected") === "true" && sections[1]?.hidden === false && sections[0]?.hidden === true,
+          capsulePlaced: capsule?.style.width !== "" && capsule?.style.translate !== "",
+          ink: style.backgroundColor === "rgb(14, 14, 16)" && style.borderTopWidth === "1px" && style.boxShadow === "none",
+          token: token === "#0e0e10",
+          slider: slider?.type === "range" && slider?.getAttribute("aria-valuetext") === "auto"
+        };
+      })()`);
+      // The sheet's open fade/slide is CSS-owned; read geometry after it settles.
+      await sleep(250);
+      const settled = await session.probe(`(() => {
+        const panel = document.getElementById("tubeforge-panel").shadowRoot.querySelector(".tf-panel");
+        const rect = panel.getBoundingClientRect();
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        return {
+          centered: Math.abs(rect.left + rect.width / 2 - innerWidth / 2) < 2 && Math.abs(rect.top + rect.height / 2 - innerHeight / 2) < 2,
+          escapeClosed: panel.hidden
+        };
+      })()`);
+      const merged = { ...state, ...settled };
+      const bad = Object.entries(merged).filter(([, ok]) => !ok).map(([key]) => key);
+      return bad.length ? { ok: false, note: `failed: ${bad.join(", ")}` } : { note: "5 tabs, ink tokens, centered sheet, slider, Escape" };
     }));
 
     rows.push(await check("quality ceiling reaches the player stub", async () => {
