@@ -77,10 +77,12 @@ with a sliding capsule, toggle cards, staged option sliders, a pointer shield
 behind the sheet, Escape/outside-click dismissal and focus return. Every paint
 value comes from a `--tf-` token on the panel host, so the theme is one edit.
 
-One tab per schema group; controls are generated from the same schema that
-validates storage, so there is no second hand-written settings list. Settings
-live in YouTube-origin `localStorage` under `tubeforge:config:v1` and are
-validated against the schema on every read.
+Three tabs - **Playback**, **Rendering** and **Advanced** - hold the settings in
+a single column, with each option's description directly beneath its control.
+The tabs and controls are generated from the same schema that validates storage,
+so there is no second hand-written settings list. Settings live in
+YouTube-origin `localStorage` under `tubeforge:config:v1` and are validated
+against the schema on every read.
 
 The Violentmonkey toolbar menu exposes one command, **Toggle TubeForge panel**,
 which opens or closes the same panel. It is an alternative to the launcher and

@@ -72,7 +72,7 @@ export const SETTINGS = [
     path: "codec.h264",
     type: "boolean",
     default: true,
-    group: "Codec",
+    group: "Playback",
     label: "Prefer H.264",
     hint: "Block VP8/VP9/AV1 in MediaSource when H.264 is available. Usually caps YouTube at 1080p, but avoids software decode."
   },
@@ -80,7 +80,7 @@ export const SETTINGS = [
     path: "codec.fps30",
     type: "boolean",
     default: false,
-    group: "Codec",
+    group: "Playback",
     label: "Cap 30 fps streams",
     hint: "Reject MSE types advertising framerate above 30."
   },
@@ -120,7 +120,7 @@ export const SETTINGS = [
     path: "tamer.enabled",
     type: "boolean",
     default: false,
-    group: "Scheduler",
+    group: "Advanced",
     label: "Render-aware scheduler tamer",
     hint: "Opt-in Web CPU Tamer-style deferral of page timers. Can change animation/player timing; leave off if unsure."
   },
@@ -128,7 +128,7 @@ export const SETTINGS = [
     path: "tamer.timers",
     type: "boolean",
     default: true,
-    group: "Scheduler",
+    group: "Advanced",
     label: "Tame timers",
     hint: "Defer setTimeout/setInterval callbacks past the current rendering turn while the tamer is enabled."
   },
@@ -136,7 +136,7 @@ export const SETTINGS = [
     path: "tamer.raf",
     type: "boolean",
     default: false,
-    group: "Scheduler",
+    group: "Advanced",
     label: "Tame animation frames",
     hint: "Defer requestAnimationFrame callbacks. Most invasive mode; only enable if you measured a win."
   },
@@ -145,7 +145,7 @@ export const SETTINGS = [
     type: "enum",
     values: ["auto", "720p", "1080p", "1440p", "2160p"],
     default: "auto",
-    group: "Player",
+    group: "Playback",
     label: "Maximum quality",
     hint: "Ask the YouTube player for a quality ceiling. Auto leaves the player alone."
   },
@@ -153,7 +153,7 @@ export const SETTINGS = [
     path: "player.pauseHidden",
     type: "boolean",
     default: false,
-    group: "Player",
+    group: "Playback",
     label: "Pause when tab hidden",
     hint: "Pause playing videos when the document becomes hidden. Firefox may already do this; opt in per device."
   },
@@ -161,13 +161,14 @@ export const SETTINGS = [
     path: "panel.button",
     type: "boolean",
     default: true,
-    group: "Interface",
+    group: "Advanced",
     label: "Show settings launcher",
-    hint: "Small TF button in the lower-left corner. The Violentmonkey menu command can still toggle the panel while this is off."
+    hint: "Small gear in the lower-left corner. The Violentmonkey menu command can still toggle the panel while this is off."
   }
 ];
 
-export const GROUPS = ["Codec", "Rendering", "Scheduler", "Player", "Interface"];
+/** Three top-level tabs; every schema row names one of these groups. */
+export const GROUPS = ["Playback", "Rendering", "Advanced"];
 
 export function settingByPath(path) {
   return SETTINGS.find((row) => row.path === path) || null;

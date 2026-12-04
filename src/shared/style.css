@@ -127,8 +127,6 @@
 
 /* - Panel - opaque charcoal sheet, centered on the host by auto margins. */
 .tf-panel {
-  container-type: inline-size;
-  container-name: tf-panel;
   contain: layout style;
   position: absolute;
   inset: 0;
@@ -330,8 +328,8 @@
 
 .tf-panel-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--tf-space-sm) var(--tf-space-md);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--tf-space-sm);
 }
 
 .tf-panel-cell {
@@ -409,12 +407,18 @@
 
 .tf-options-cell {
   grid-column: 1 / -1;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--tf-space-md);
+  align-items: stretch;
+  gap: var(--tf-space-xs);
 }
 
-.tf-options-cell .tf-panel-label {
+.tf-options-row {
+  display: flex;
+  align-items: center;
+  gap: var(--tf-space-md);
+  min-width: 0;
+}
+
+.tf-options-row .tf-panel-label {
   min-width: 0;
   margin-bottom: 0;
   overflow: hidden;
@@ -467,6 +471,10 @@
   background: var(--tf-fg);
 }
 
+.tf-options-cell .tf-panel-hint {
+  margin: 0;
+}
+
 .tf-options-hint {
   flex: none;
   color: var(--tf-fg);
@@ -511,13 +519,6 @@
   filter: brightness(0.9);
 }
 
-/* Density: the panel's own inline size drives the grid, not the viewport. */
-@container tf-panel (max-width: 340px) {
-  .tf-panel-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (pointer: coarse) {
   .tf-panel-body { padding: 10px 12px 12px; }
   .tf-panel-close { padding: 12px 14px; font-size: 18px; }
@@ -525,28 +526,4 @@
   .tf-btn { padding: 11px 12px; font-size: var(--tf-font-md); }
   .tf-settings-toggle { padding: 9px 10px; font-size: var(--tf-font-md); }
   .tf-launcher { width: 44px; height: 44px; }
-}
-
-@media (max-width: 520px) {
-  .tf-panel {
-    top: var(--tf-space-md);
-    right: var(--tf-space-md);
-    bottom: auto;
-    left: var(--tf-space-md);
-    width: auto;
-    max-height: calc(100% - 2 * var(--tf-space-md));
-    margin: 0;
-  }
-}
-
-@media (max-width: 520px) and (pointer: coarse) {
-  .tf-panel {
-    top: auto;
-    bottom: var(--tf-space-md);
-    max-height: min(62vh, calc(100% - 2 * var(--tf-space-md)));
-    border-radius: var(--tf-radius-lg) var(--tf-radius-lg) 0 0;
-    border-right: none;
-    border-bottom: none;
-    border-left: none;
-  }
 }

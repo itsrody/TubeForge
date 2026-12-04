@@ -26,17 +26,14 @@ const TAB_NAV_KEYS = new Set(["ArrowLeft", "ArrowRight", "Home", "End"]);
 const ICON_PATHS = Object.freeze({
   captions: "M21.3 1.3q1.1 0 1.9 0.8T24 4v16q0 1.1-0.8 1.9T21.3 22.7H2.7q-1.1 0-1.9-0.8T0 20V4q0-1.1 0.8-1.9T2.7 1.3h18.6zM10.7 10.7v-1.4q0-0.5-0.4-0.9T9.3 8H5.3q-0.5 0-0.9 0.4T4 9.3v5.4q0 0.5 0.4 0.9T5.3 16H9.3q0.6 0 1-0.4T10.7 14.6v-1.4H8.6v0.7H6v-4h2.6v0.7h2.1zm9.3 0v-1.4q0-0.5-0.4-0.9T18.7 8h-4q-0.6 0-1 0.4T13.3 9.3v5.4q0 0.5 0.4 0.9T14.7 16H18.7q0.5 0 0.9-0.4T20 14.6v-1.4h-2.1v0.7h-2.7v-4h2.7v0.7h2.1z",
   color: "M3.839 5.858c2.94-3.916 9.03-5.055 13.364-2.36c4.28 2.66 5.854 7.777 4.1 12.577c-1.655 4.533-6.016 6.328-9.159 4.048c-1.177-.854-1.634-1.925-1.854-3.664l-.106-.987l-.045-.398c-.123-.934-.311-1.352-.705-1.572c-.535-.298-.892-.305-1.595-.033l-.351.146l-.179.078c-1.014.44-1.688.595-2.541.416l-.2-.047l-.164-.047c-2.789-.864-3.202-4.647-.565-8.157Zm12.928 4.722a1.25 1.25 0 1 0 2.415-.647a1.25 1.25 0 0 0-2.415.647Zm.495 3.488a1.25 1.25 0 1 0 2.414-.647a1.25 1.25 0 0 0-2.414.647Zm-2.474-6.491a1.25 1.25 0 1 0 2.415-.647a1.25 1.25 0 0 0-2.415.647Zm-.028 8.998a1.25 1.25 0 1 0 2.415-.647a1.25 1.25 0 1 0 2.415.647Zm-3.497-9.97a1.25 1.25 0 1 0 2.415-.646a1.25 1.25 0 0 0 2.415.646Z",
-  reload: "M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z",
   play: "M133 440a35.37 35.37 0 0 1-17.5-4.67c-12-6.8-19.46-20-19.46-34.33V111c0-14.37 7.46-27.53 19.46-34.33a35.13 35.13 0 0 1 35.77.45l247.85 148.36a36 36 0 0 1 0 61l-247.89 148.4A35.5 35.5 0 0 1 133 440Z",
   settings: "M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54A.48.48 0 0 0 14.1 2h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.9 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.63-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
 });
 
 const GROUP_ICONS = Object.freeze({
-  Codec: "captions",
+  Playback: "play",
   Rendering: "color",
-  Scheduler: "reload",
-  Player: "play",
-  Interface: "settings"
+  Advanced: "settings"
 });
 
 /** Detached SVG icon built with DOM APIs; no HTML sink is involved. */
@@ -227,7 +224,7 @@ export class Panel {
       const grid = element("div", { class: "tf-panel-grid" });
       for (const row of rows) grid.append(this.#control(row));
       section.append(grid);
-      if (group === "Interface") section.append(this.#footer());
+      if (group === GROUPS[GROUPS.length - 1]) section.append(this.#footer());
       this.#body.append(section);
 
       const tab = element("button", {
@@ -295,13 +292,14 @@ export class Panel {
     slider.dataset.path = row.path;
     slider.setAttribute("aria-label", row.label);
     stage.append(slider);
-    const hint = element("span", { class: "tf-options-hint" });
-    cell.append(label, stage, hint);
+    const selected = element("span", { class: "tf-options-hint" });
+    const line = element("div", { class: "tf-options-row" }, [label, stage, selected]);
+    cell.append(line, element("div", { class: "tf-panel-hint", text: row.hint }));
     const sync = (value) => {
       const index = Math.max(0, row.values.indexOf(value));
       const chosen = row.values[index];
       slider.value = String(index);
-      hint.textContent = chosen;
+      selected.textContent = chosen;
       slider.setAttribute("aria-valuetext", chosen);
     };
     sync(row.default);

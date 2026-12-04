@@ -266,15 +266,23 @@ export async function run() {
         tabs[1]?.click();
         const capsule = shadow.querySelector(".tf-tab-capsule");
         const slider = shadow.querySelector('[data-path="player.maxQuality"]');
+        const [firstCell, secondCell] = shadow.querySelectorAll(".tf-panel-section:not([hidden]) .tf-panel-cell");
+        const firstBox = firstCell?.getBoundingClientRect();
+        const secondBox = secondCell?.getBoundingClientRect();
+        const optionHint = slider?.closest(".tf-options-cell")?.querySelector(".tf-panel-hint")?.textContent ?? "";
         return {
-          tabCount: tabs.length === 5,
-          sectionCount: sections.length === 5,
+          tabCount: tabs.length === 3,
+          sectionCount: sections.length === 3,
           firstActive,
           switched: tabs[1]?.getAttribute("aria-selected") === "true" && sections[1]?.hidden === false && sections[0]?.hidden === true,
           capsulePlaced: capsule?.style.width !== "" && capsule?.style.translate !== "",
           ink: style.backgroundColor === "rgb(14, 14, 16)" && style.borderTopWidth === "1px" && style.boxShadow === "none",
           token: token === "#0e0e10",
-          slider: slider?.type === "range" && slider?.getAttribute("aria-valuetext") === "auto"
+          oneColumn: Boolean(firstBox && secondBox)
+            && Math.abs(firstBox.left - secondBox.left) < 1
+            && secondBox.top > firstBox.top,
+          slider: slider?.type === "range" && slider?.getAttribute("aria-valuetext") === "auto",
+          optionHint: optionHint.includes("quality ceiling")
         };
       })()`);
       // The sheet's open fade/slide is CSS-owned; read geometry after it settles.
@@ -285,12 +293,13 @@ export async function run() {
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         return {
           centered: Math.abs(rect.left + rect.width / 2 - innerWidth / 2) < 2 && Math.abs(rect.top + rect.height / 2 - innerHeight / 2) < 2,
-          escapeClosed: panel.hidden
+          escapeClosed: panel.hidden,
+          geometry: { rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height }, innerWidth, innerHeight }
         };
       })()`);
       const merged = { ...state, ...settled };
       const bad = Object.entries(merged).filter(([, ok]) => !ok).map(([key]) => key);
-      return bad.length ? { ok: false, note: `failed: ${bad.join(", ")}` } : { note: "5 tabs, ink tokens, centered sheet, slider, Escape" };
+      return bad.length ? { ok: false, note: `failed: ${bad.join(", ")} ${JSON.stringify(merged.geometry ?? {})}` } : { note: "3 tabs, one column, ink tokens, centered sheet, option hint, Escape" };
     }));
 
     rows.push(await check("quality ceiling reaches the player stub", async () => {
