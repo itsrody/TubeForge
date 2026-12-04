@@ -1,0 +1,46 @@
+{
+  "name": "tubeforge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Firefox 161+ / Violentmonkey YouTube performance userscript: H.264 steering, render-cost cuts, optional scheduler taming, and a tiny local settings HUD",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itsrody/TubeForge.git"
+  },
+  "homepage": "https://github.com/itsrody/TubeForge#readme",
+  "bugs": {
+    "url": "https://github.com/itsrody/TubeForge/issues"
+  },
+  "keywords": [
+    "userscript",
+    "firefox",
+    "violentmonkey",
+    "youtube",
+    "performance",
+    "h264",
+    "vp9",
+    "av1",
+    "cpu"
+  ],
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "dev": "node esbuild.config.mjs --watch",
+    "lint": "eslint src/",
+    "test": "node check/run.mjs",
+    "check": "node check/run.mjs",
+    "check:browser": "node check/run.mjs browser",
+    "check:flaws": "node check/run.mjs syntax flaws",
+    "check:census": "node check/run.mjs census"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "esbuild": "^0.24.0",
+    "eslint": "^10.9.1",
+    "selenium-webdriver": "^4.48.0"
+  }
+}
