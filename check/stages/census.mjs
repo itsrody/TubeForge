@@ -7,7 +7,7 @@
  *   - lifecycle listeners are signal-scoped (no removeEventListener pairs)
  *   - raw timers belong to the tamer/runtime seam, not to feature code
  *   - no HTML sinks, no dynamic code, and only the granted panel menu APIs
- *   - CSS `!important` lives in the two surfaces that deliberately paint
+ *   - CSS `!important` lives in the three surfaces that deliberately paint
  *
  * The comment stripper below is a small scanner, not a regex: URLs and regex
  * literals must not be mistaken for comments, or the census would quietly stop
@@ -21,7 +21,7 @@ const HERE = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SRC = join(HERE, "src");
 
 const TIMER_FILES = new Set(["src/features/tamer.js", "src/shared/runtime.js"]);
-const IMPORTANT_FILES = new Set(["src/features/render.js"]);
+const IMPORTANT_FILES = new Set(["src/features/render.js", "src/features/native.js"]);
 const IMPORTANT_SUFFIXES = [".css"];
 const GM_API_FILES = new Set(["src/features/panel.js"]);
 const GRANTED_GM = new Set(["GM_registerMenuCommand", "GM_unregisterMenuCommand"]);
@@ -200,7 +200,7 @@ export async function run() {
       { name: `${stripped.length} JS modules scanned after comment stripping`, status: "pass", note: `${rawTimers} raw timer sites`, ms: null },
       { name: `${listeners} addEventListener sites all signal-scoped`, status: "pass", note: `${signalScoped} signal options`, ms: null },
       { name: "HTML sinks / dynamic code / ungranted GM_ absent", status: "pass", ms: null },
-      { name: "CSS !important confined to render + panel sheets", status: "pass", ms: null },
+      { name: "CSS !important confined to render + native + panel sheets", status: "pass", ms: null },
       { name: "census complete", status: "pass", ms: Date.now() - start }
     ],
     ok: true

@@ -2,8 +2,8 @@
 
 Firefox 161+ YouTube performance userscript. It steers YouTube toward H.264 so
 VP9/AV1 software decode stops eating the CPU, trims rendering work that the
-page does not need, and offers an opt-in scheduler tamer for pages that still
-spend too much time in timers.
+page does not need, and offers opt-in Firefox-native and scheduler-tamer
+switches for pages that still spend too much time in timers.
 
 TubeForge runs in the page realm (`@inject-into page`) because codec steering
 patches `MediaSource.isTypeSupported` and the tamer patches the page's own timer
@@ -63,6 +63,24 @@ whose id is gone never runs.
 This changes page timing globally, so it is opt-in. The rAF switch is a second
 opt-in inside the tamer; it forwards an adjusted timestamp so delta-based
 animations do not see time move backwards.
+
+### Firefox-native standards (default off)
+
+An opt-in preference for the platform's own primitives instead of YouTube's
+custom substitutes. It is CSS and standard attributes only; no page event is
+intercepted, so every switch is exactly reversible.
+
+- **Native scrollbars**: browser scrollbar width/colors and document overscroll.
+- **Native controls & focus**: standard form widgets, `:focus-visible` rings,
+  `::selection` system colors and `forced-colors` support.
+- **Native media surface**: removes `disablepictureinpicture`,
+  `disableremoteplayback` and the non-standard `controlslist` so Firefox owns
+  PiP and remote playback. `controls` is never added; YouTube's controls remain.
+- **Standard loading & motion**: `loading="lazy"` / `decoding="async"` on
+  off-player images, plus `prefers-reduced-motion` CSS.
+
+Restoring the native context menu and standard keyboard shortcuts would require
+intercepting page events, so it is deliberately not part of this feature.
 
 ### Player preferences (default off)
 
@@ -148,6 +166,7 @@ src/
   features/
     codec.js            MediaSource.isTypeSupported policy
     render.js           CSS-only render-cost cuts
+    native.js           standard scrollbars/focus/media/loading
     tamer.js            opt-in timer/rAF deferral
     player.js           quality ceiling, hidden-tab pause
     panel.js            shadow-root settings panel + menu command

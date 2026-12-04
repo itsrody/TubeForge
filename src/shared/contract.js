@@ -16,6 +16,7 @@ export const VERSION =
 export const SCRIPT_NAME = "TubeForge";
 export const CONFIG_KEY = "tubeforge:config:v1";
 export const RENDER_STYLE_ID = "tubeforge-render";
+export const NATIVE_STYLE_ID = "tubeforge-native";
 export const PANEL_HOST_ID = "tubeforge-panel";
 export const DEBUG_HASH = "#tf-debug";
 
@@ -139,6 +140,46 @@ export const SETTINGS = [
     group: "Advanced",
     label: "Tame animation frames",
     hint: "Defer requestAnimationFrame callbacks. Most invasive mode; only enable if you measured a win."
+  },
+  {
+    path: "native.enabled",
+    type: "boolean",
+    default: false,
+    group: "Advanced",
+    label: "Firefox-native standards",
+    hint: "Prefer standard scrollbars, focus rings, selection colors, media attributes and lazy loading over YouTube's custom substitutes. Off by default."
+  },
+  {
+    path: "native.scrollbars",
+    type: "boolean",
+    default: true,
+    group: "Advanced",
+    label: "Native scrollbars",
+    hint: "Restore the browser's scrollbar width and colors and document overscroll instead of custom paint."
+  },
+  {
+    path: "native.controls",
+    type: "boolean",
+    default: true,
+    group: "Advanced",
+    label: "Native controls & focus",
+    hint: "Restore native form widgets, :focus-visible rings, ::selection colors and system colors in forced-colors mode."
+  },
+  {
+    path: "native.media",
+    type: "boolean",
+    default: true,
+    group: "Advanced",
+    label: "Native media surface",
+    hint: "Remove disablepictureinpicture, disableremoteplayback and controlslist so Firefox owns PiP and remote playback."
+  },
+  {
+    path: "native.loading",
+    type: "boolean",
+    default: true,
+    group: "Advanced",
+    label: "Standard loading & motion",
+    hint: "Mark off-player images loading=lazy/decoding=async and honor prefers-reduced-motion with standard CSS."
   },
   {
     path: "player.maxQuality",

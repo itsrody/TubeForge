@@ -26,6 +26,7 @@ src/shared/dom.js         StyleSheet + element helper
 src/shared/style.css      settings-panel stylesheet
 src/features/codec.js     MediaSource.isTypeSupported policy
 src/features/render.js    CSS-only render-cost cuts
+src/features/native.js    standard scrollbars/focus/media/loading attributes
 src/features/tamer.js     opt-in setTimeout/setInterval/rAF deferral
 src/features/player.js    quality ceiling + hidden-tab pause
 src/features/panel.js     shadow-root settings panel + menu command
@@ -84,11 +85,12 @@ row. `store.js` owns the one-time `hud.button` → `panel.button` migration.
 
 ### CSS
 
-Render-cost CSS is one generated string in `features/render.js`; panel CSS is the
-one imported stylesheet at `shared/style.css`. The panel sheet uses the PlayerForge
+Render-cost CSS is one generated string in `features/render.js`; native-standard CSS
+is one generated string in `features/native.js`; panel CSS is the one imported
+stylesheet at `shared/style.css`. The panel sheet uses the PlayerForge
 ink vocabulary under `--tf-` tokens: an opaque centered sheet, sticky segmented
 tabs with a sliding capsule, a single column of toggle cards and staged option
-rows with descriptions. `!important` is confined to those two surfaces. Exclude
+rows with descriptions. `!important` is confined to those three surfaces. Exclude
 `.html5-video-player` and its subtree from UI-only rules.
 
 ## Check tool
@@ -103,13 +105,13 @@ rows with descriptions. `!important` is confined to those two surfaces. Exclude
    - no `removeEventListener`
    - raw timers only in the runtime/tamer seam
    - every `addEventListener` call carries a `signal`
-   - `!important` only in render/panel CSS
+   - `!important` only in the render, native and panel CSS
 4. **bundle** — real esbuild build; banner/version/grants/matches; no forbidden
    constructs; CSS companion paired and minified.
 5. **browser** — real Firefox 161, real `dist/tubeforge.user.js`, local fixture:
    codec steering, FPS cap, render sheet, settings persistence/rejection, panel,
-   menu command, quality ceiling, tamer install/cancel/restore, uninstall,
-   non-target page.
+   menu command, quality ceiling, native-standard surfaces, tamer
+   install/cancel/restore, uninstall, non-target page.
 
 `browser` implies `bundle`. Gate-specific commands are in `package.json`.
 

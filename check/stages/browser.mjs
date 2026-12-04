@@ -371,12 +371,113 @@ export async function run() {
       return { note: "microtask before timer, cancel exact, six natives restored" };
     }));
 
+    rows.push(await check("native standards stays inert until opted in", async () => {
+      const state = await session.probe(`(() => {
+        const video = document.querySelector("#movie_player video");
+        const feed = document.getElementById("feed-img");
+        const feedBox = document.getElementById("feed");
+        const check = document.getElementById("tf-check");
+        return {
+          disabled: window.TubeForge.get("native.enabled") === false,
+          style: !document.getElementById("tubeforge-native"),
+          scrollbar: getComputedStyle(feedBox).scrollbarWidth === "thin",
+          appearance: getComputedStyle(check).appearance === "none",
+          media: video.hasAttribute("disablepictureinpicture")
+            && video.hasAttribute("disableremoteplayback")
+            && video.getAttribute("controlslist") === "nodownload",
+          loading: !feed.hasAttribute("loading") && !feed.hasAttribute("decoding")
+        };
+      })()`);
+      const bad = Object.entries(state).filter(([, ok]) => !ok).map(([key]) => key);
+      return bad.length
+        ? { ok: false, note: `failed: ${bad.join(", ")}` }
+        : { note: "off by default; custom scrollbar/appearance and media attributes untouched" };
+    }));
+
+    rows.push(await check("native standards applies CSS and reversible attributes", async () => {
+      const state = await session.probe(`(() => {
+        const api = window.TubeForge;
+        api.set("native.enabled", true);
+        const style = document.getElementById("tubeforge-native")?.textContent ?? "";
+        const video = document.querySelector("#movie_player video");
+        const feed = document.getElementById("feed-img");
+        const playerImg = document.getElementById("player-img");
+        const late = document.createElement("img");
+        late.id = "tf-late-img";
+        document.getElementById("feed").append(late);
+        return {
+          css: style.length > 0,
+          scrollbars: style.includes("scrollbar-width: auto")
+            && style.includes("scrollbar-color: auto")
+            && getComputedStyle(document.getElementById("feed")).scrollbarWidth === "auto",
+          controls: style.includes(":focus-visible")
+            && style.includes("::selection")
+            && style.includes("appearance: auto")
+            && getComputedStyle(document.getElementById("tf-check")).appearance === "auto",
+          forcedColors: style.includes("forced-colors: active"),
+          motion: style.includes("prefers-reduced-motion: reduce"),
+          playerExcluded: style.includes(":not(.html5-video-player)"),
+          media: !video.hasAttribute("disablepictureinpicture")
+            && !video.hasAttribute("disableremoteplayback")
+            && !video.hasAttribute("controlslist"),
+          feedLoading: feed.getAttribute("loading") === "lazy" && feed.getAttribute("decoding") === "async",
+          playerUntouched: !playerImg.hasAttribute("loading") && !playerImg.hasAttribute("decoding")
+        };
+      })()`);
+      await sleep(80);
+      const observed = await session.probe(`(() => {
+        const late = document.getElementById("tf-late-img");
+        return late?.getAttribute("loading") === "lazy" && late?.getAttribute("decoding") === "async";
+      })()`);
+      const restored = await session.probe(`(() => {
+        const api = window.TubeForge;
+        const video = document.querySelector("#movie_player video");
+        const feed = document.getElementById("feed-img");
+        const late = document.getElementById("tf-late-img");
+        api.set("native.loading", false);
+        const loadingOff = !feed.hasAttribute("loading") && !feed.hasAttribute("decoding")
+          && !late.hasAttribute("loading") && !late.hasAttribute("decoding");
+        api.set("native.media", false);
+        const mediaRestored = video.hasAttribute("disablepictureinpicture")
+          && video.hasAttribute("disableremoteplayback")
+          && video.getAttribute("controlslist") === "nodownload";
+        api.set("native.controls", false);
+        const controlsOff = !(document.getElementById("tubeforge-native")?.textContent ?? "").includes("::selection")
+          && getComputedStyle(document.getElementById("tf-check")).appearance === "none";
+        api.set("native.scrollbars", false);
+        const scrollbarsOff = getComputedStyle(document.getElementById("feed")).scrollbarWidth === "thin";
+        const styleGone = !document.getElementById("tubeforge-native");
+        api.set("native.scrollbars", true);
+        api.set("native.controls", true);
+        api.set("native.media", true);
+        api.set("native.loading", true);
+        return { loadingOff, mediaRestored, controlsOff, scrollbarsOff, styleGone };
+      })()`);
+      const bad = Object.entries({ ...state, observed, ...restored })
+        .filter(([, ok]) => !ok)
+        .map(([key]) => key);
+      return bad.length
+        ? { ok: false, note: `failed: ${bad.join(", ")}` }
+        : { note: "CSS applied, media/loading attributes set and restored, late image observed" };
+    }));
+
     rows.push(await check("uninstall restores the page and removes every surface", async () => {
       const state = await session.probe(`(() => {
         const natives = window.__tfNatives;
+        const video = document.querySelector("#movie_player video");
+        const feed = document.getElementById("feed-img");
+        const feedBox = document.getElementById("feed");
+        const check = document.getElementById("tf-check");
         window.TubeForge.uninstall();
         return {
           style: !document.getElementById("tubeforge-render"),
+          nativeStyle: !document.getElementById("tubeforge-native"),
+          nativeMedia: video.hasAttribute("disablepictureinpicture")
+            && video.hasAttribute("disableremoteplayback")
+            && video.getAttribute("controlslist") === "nodownload",
+          nativeLoading: !feed.hasAttribute("loading") && !feed.hasAttribute("decoding"),
+          nativeScrollbars: getComputedStyle(feedBox).scrollbarWidth === "thin",
+          nativeControls: getComputedStyle(check).appearance === "none",
           panel: !document.getElementById("tubeforge-panel"),
           menu: window.__gmTest?.aliveMenuIds().length === 0,
           unregistered: (window.__gmTest?.usage().GM_unregisterMenuCommand ?? 0) > 0,
@@ -389,7 +490,7 @@ export async function run() {
       const bad = Object.entries(state).filter(([key, ok]) => key !== "handle" && !ok).map(([key]) => key);
       if (bad.length) return { ok: false, note: `left behind: ${bad.join(", ")}` };
       if (!state.handle) return { ok: false, note: "frozen handle disappeared (should remain read-only)" };
-      return { note: "predicates, timers, stylesheet, panel and menu command restored" };
+      return { note: "predicates, timers, native attributes, stylesheets, panel and menu command restored" };
     }));
 
     await session.navigate(fixtureUrl(session.baseUrl));

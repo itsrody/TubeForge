@@ -21,7 +21,7 @@ const banner = `// ==UserScript==
 // @name         TubeForge
 // @namespace    https://github.com/itsrody/TubeForge
 // @version      ${PACKAGE_VERSION}
-// @description  Firefox 161+ YouTube performance: H.264 steering, render-cost cuts, optional scheduler taming, and a local settings panel
+// @description  Firefox 161+ YouTube performance: H.264 steering, render-cost cuts, optional native-standard and scheduler-tamer switches, and a local settings panel
 // @author       itsrody
 // @match        *://youtube.com/*
 // @match        *://*.youtube.com/*

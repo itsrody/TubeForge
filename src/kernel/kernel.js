@@ -3,14 +3,16 @@
  *
  * It owns the settings store and the feature lifetimes, and nothing else. The
  * boot order is visible as one list: codec first (it must patch before
- * YouTube's player probes MediaSource), render and tamer next, then player and
- * panel. Every feature receives the same config snapshot, and store changes fan
- * out to the same apply(config) entry point - there is no per-setting wiring.
+ * YouTube's player probes MediaSource), render and native next, then the tamer,
+ * player and panel. Every feature receives the same config snapshot, and store
+ * changes fan out to the same apply(config) entry point - there is no
+ * per-setting wiring.
  */
 import { Store } from "../shared/store.js";
 import { logger } from "../shared/runtime.js";
 import { CodecPolicy } from "../features/codec.js";
 import { RenderPolicy } from "../features/render.js";
+import { NativePolicy } from "../features/native.js";
 import { TimerTamer } from "../features/tamer.js";
 import { PlayerPolicy } from "../features/player.js";
 import { Panel } from "../features/panel.js";
@@ -28,6 +30,7 @@ export class Kernel {
     this.#features = [
       new CodecPolicy(),
       new RenderPolicy(),
+      new NativePolicy(),
       new TimerTamer(),
       new PlayerPolicy(),
       new Panel({ store: this.#store })

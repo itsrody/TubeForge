@@ -13,14 +13,19 @@ export const FIXTURE_HTML = `<!doctype html>
 </head>
 <body>
   <div id="movie_player" class="html5-video-player">
-    <video muted playsinline></video>
+    <video muted playsinline disablepictureinpicture disableremoteplayback controlslist="nodownload"></video>
+    <img id="player-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="">
   </div>
-  <div id="feed">
-    <ytd-rich-item-renderer><div>first card</div></ytd-rich-item-renderer>
-    <ytd-rich-item-renderer><div>second card</div></ytd-rich-item-renderer>
-    <ytd-video-renderer><div>row</div></ytd-video-renderer>
-    <ytd-comment-thread-renderer><div>comment</div></ytd-comment-thread-renderer>
-  </div>
+  <ytd-app style="display:block">
+    <div id="feed" style="scrollbar-width: thin;">
+      <ytd-rich-item-renderer><div>first card</div></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer><div>second card</div></ytd-rich-item-renderer>
+      <ytd-video-renderer><div>row</div></ytd-video-renderer>
+      <ytd-comment-thread-renderer><div>comment</div></ytd-comment-thread-renderer>
+      <img id="feed-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="">
+      <input id="tf-check" type="checkbox" style="appearance: none;">
+    </div>
+  </ytd-app>
   <script>
     window.__fixtureQualityCalls = [];
     const player = document.getElementById("movie_player");
